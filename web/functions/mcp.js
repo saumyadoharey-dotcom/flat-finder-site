@@ -5,7 +5,6 @@ import { searchSocieties } from '../src/search.js';
 import { loadCityFile } from '../src/data.js';
 
 const PROTOCOL = '2025-06-18';
-const SITE = 'https://flat-finder.pages.dev';
 const cache = new Map();
 
 async function getData(env, origin, path) {
@@ -20,7 +19,7 @@ async function city(env, origin, id) {
     if (!index[id]) throw new Error(`Unknown city "${id}"`);
     const data = await loadCityFile((p) => getData(env, origin, p), id, 'main', index[id].parts);
     data.parts = index[id].parts;
-    for (const s of data.societies) s.link = `${SITE}/?city=${id}&open=${s.id}`;
+    for (const s of data.societies) s.link = `${origin}/?city=${id}&open=${s.id}`;
     cache.set(id, data);
   }
   return cache.get(id);

@@ -1,5 +1,17 @@
 # Flat Finder
 
+Based on [kairothq/flat-finder](https://github.com/kairothq/flat-finder). This copy adds Bengaluru (27,890 societies) next to Gurugram.
+
+## Host it on Cloudflare Pages
+
+In Cloudflare: Workers & Pages, Create, Pages, Connect to Git, pick this repo, then:
+
+- Root directory: `web`
+- Build command: `npm run build`
+- Build output directory: `dist`
+
+The MCP connector in `web/functions/` deploys with it at `<your site>/mcp`. Large city files are already split under Cloudflare's 25 MiB per-file limit.
+
 Every housing society in a city on one night map. Set the smallest bedroom you can live with, size, BHK, amenities and budget, and watch the societies that fit light up. Every number links to where it came from.
 
 Gurugram is first: about 2,700 projects from Magicbricks, building outlines from OpenStreetMap, and a set of societies verified by reading builder brochures and HRERA plans.

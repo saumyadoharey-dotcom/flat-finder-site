@@ -1,0 +1,2 @@
+# The CLI starts with #!, which must not end in CR on Windows checkouts
+cli/*.mjs text eol=lf
