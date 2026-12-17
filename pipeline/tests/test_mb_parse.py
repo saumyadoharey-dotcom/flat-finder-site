@@ -61,3 +61,12 @@ def test_photo_links_skip_floor_plans():
     links = mb_parse.photo_links("2025/09/18/Project-Photo-9-X-5021659_410_1440.jpg,2025/07/01/Floor-Plan-36-X_505_661.jpg")
     assert links == [{"thumb": "https://img.staticmb.com/mbimages/project/Photo_h310_w462/2025/09/18/Project-Photo-9-X-5021659_410_1440_310_462.jpg",
                       "full": "https://img.staticmb.com/mbimages/project/2025/09/18/Project-Photo-9-X-5021659_410_1440.jpg"}]
+
+
+def test_inactive_listing_prices_and_dates():
+    assert mb_parse._price_text("28,000") == 28000
+    assert mb_parse._price_text("85.0 Lac") == 8500000
+    assert mb_parse._price_text("1.05 Cr") == 10500000
+    assert mb_parse._posted_on("Jun 15, '2023") == "2023-06-15"
+    assert mb_parse._inactive({"bedroomD": "2", "price": "23,500", "coveredArea": "1020", "postedOn": "Nov 30, '2021"}) == \
+        {"bhk": 2, "price": 23500, "sqft": 1020.0, "posted": "2021-11-30"}

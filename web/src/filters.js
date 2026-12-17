@@ -20,6 +20,7 @@ export const DEFAULT_CRITERIA = {
   maxRent: null,    // rupees per month, renting
   amenities: [],    // amenity keys, see AMENITY_KEYS
   ready: false,     // only ready to move
+  liveOnly: false,  // only societies with a live listing (not our estimate) for the mode and BHKs
 };
 
 // Amenity keys -> words that identify them in portal amenity names.
@@ -127,8 +128,9 @@ export function matchSociety(s, c) {
   if (c.ready && !/ready/i.test(s.status || '')) return 'no';
   const budget = c.mode === 'rent' ? c.maxRent : c.maxPrice;
   const floor = c.mode === 'rent' ? c.minRent : c.minPrice;
+  if (c.liveOnly && !priceFor(s, c.mode, c.bhk, true)) return 'no';
   if (budget || floor) {
-    const p = priceFor(s, c.mode, c.bhk);
+    const p = priceFor(s, c.mode, c.bhk, c.liveOnly);
     if (p && budget && p.value > budget) return 'no';
     if (p && floor && p.value < floor) return 'no';
   }
@@ -156,16 +158,16 @@ export function feetLabel(ft) {
 
 // Cheapest price for the chosen BHKs: listing median first, our estimate otherwise. null when unknown.
 // Medians flagged as likely typos (p.flags) are skipped, so one mistyped listing cannot hide or promote a society.
-export function priceFor(s, mode, bhk = []) {
+export function priceFor(s, mode, bhk = [], liveOnly = false) {
   let best = null;
   for (const [b, p] of Object.entries(s.prices || {})) {
     if (bhk.length && !bhk.includes(+b)) continue;
     const real = p.flags?.[mode] ? null : p[mode]?.median;
-    const est = p[`${mode}_est`]?.value;
+    const est = liveOnly ? null : p[`${mode}_est`]?.value;
     const v = real ?? est;
     if (v && (!best || v < best.value)) best = { value: v, estimated: real == null, bhk: +b, basis: real == null ? p[`${mode}_est`].basis : null, n: real == null ? null : p[mode]?.n };
   }
-  if (!best && mode === 'buy' && s.price_min && !bhk.length) best = { value: s.price_min, estimated: false, bhk: null, basis: 'builder price range' };
+  if (!best && !liveOnly && mode === 'buy' && s.price_min && !bhk.length) best = { value: s.price_min, estimated: false, bhk: null, basis: 'builder price range' };
   return best;
 }
 

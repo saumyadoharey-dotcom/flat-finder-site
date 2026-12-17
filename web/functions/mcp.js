@@ -46,6 +46,7 @@ const FILTERS = {
   min_rating: { type: 'number', description: 'Resident rating out of 5' },
   types: { type: 'array', items: { type: 'string', enum: KINDS }, default: ['apartment'], description: 'Use ["any"] for every type' },
   ready_to_move: { type: 'boolean' },
+  live_only: { type: 'boolean', default: true, description: 'Only societies with a live Magicbricks listing for the mode and BHKs. Set false to include ones priced only by our estimate (marked estimated), e.g. societies whose listings are all inactive.' },
   include_estimates: { type: 'boolean', default: true },
 };
 
@@ -106,7 +107,7 @@ function criteria(args) {
     room: args.min_bedroom_ft ? { a: args.min_bedroom_ft[0], b: args.min_bedroom_ft[1] } : null, roomArea: args.min_bedroom_sqft || null,
     minSqft: args.min_home_sqft || 0, maxSqft: args.max_home_sqft || null,
     minPrice: args.min_price_inr || null, maxPrice: args.max_price_inr || null, minRent: args.min_rent_inr || null, maxRent: args.max_rent_inr || null,
-    amenities: (args.amenities || []).map(amenityKey), near: args.nearby || [], ready: !!args.ready_to_move, estimates: args.include_estimates !== false,
+    amenities: (args.amenities || []).map(amenityKey), near: args.nearby || [], ready: !!args.ready_to_move, liveOnly: args.live_only !== false, estimates: args.include_estimates !== false,
   };
 }
 
@@ -174,8 +175,8 @@ function summary(s, st, crit, d, allAmenities) {
 }
 
 const SORTS = {
-  price: (s, c) => priceFor(s, 'buy', c.bhk)?.value ?? Infinity,
-  rent: (s, c) => priceFor(s, 'rent', c.bhk)?.value ?? Infinity,
+  price: (s, c) => priceFor(s, 'buy', c.bhk, c.liveOnly)?.value ?? Infinity,
+  rent: (s, c) => priceFor(s, 'rent', c.bhk, c.liveOnly)?.value ?? Infinity,
   rating: (s) => -(s.rating ?? -Infinity),
   score: (s) => -(s.score ?? -Infinity),
   size: (s, c) => Math.min(...s.unit_types.filter((u) => !c.bhk.length || c.bhk.includes(u.bhk)).map((u) => unitSize(u) ?? Infinity), Infinity),
@@ -197,8 +198,8 @@ function groupKeys(s, by, crit) {
     case 'developer': return [s.developer || 'unknown'];
     case 'amenity': return KEY_AMENITIES.filter((k) => hasAmenity(s, k)).concat('(all societies)');
     case 'metro_distance': return [band(SORTS.metro(s), [500, 1000, 1500, 2500, 5000], (m) => `${m / 1000} km`)];
-    case 'rent_band': return [band(priceFor(s, 'rent', crit.bhk)?.value, [25e3, 40e3, 60e3, 80e3, 1e5, 15e4], formatINR)];
-    case 'price_band': return [band(priceFor(s, 'buy', crit.bhk)?.value, [5e6, 1e7, 2e7, 3e7, 5e7, 1e8], formatINR)];
+    case 'rent_band': return [band(priceFor(s, 'rent', crit.bhk, crit.liveOnly)?.value, [25e3, 40e3, 60e3, 80e3, 1e5, 15e4], formatINR)];
+    case 'price_band': return [band(priceFor(s, 'buy', crit.bhk, crit.liveOnly)?.value, [5e6, 1e7, 2e7, 3e7, 5e7, 1e8], formatINR)];
   }
   return ['all'];
 }
@@ -247,8 +248,8 @@ async function callTool(name, args, env, origin) {
       const bhkFor = (k) => (by === 'bhk' ? [parseInt(k, 10)] : crit.bhk);
       const rows = [...groups].map(([k, ss]) => ({
         group: k, societies: ss.length,
-        median_buy_inr: median(ss.map((s) => priceFor(s, 'buy', bhkFor(k))?.value)),
-        median_rent_inr: median(ss.map((s) => priceFor(s, 'rent', bhkFor(k))?.value)),
+        median_buy_inr: median(ss.map((s) => priceFor(s, 'buy', bhkFor(k), crit.liveOnly)?.value)),
+        median_rent_inr: median(ss.map((s) => priceFor(s, 'rent', bhkFor(k), crit.liveOnly)?.value)),
         median_home_sqft: median(ss.flatMap((s) => s.unit_types.filter((u) => !bhkFor(k).length || bhkFor(k).includes(u.bhk)).map(unitSize))),
         median_rating: median(ss.map((s) => s.rating)),
         with_room_sizes_read: ss.filter((s) => s.verified || s.ai_read).length,

@@ -63,6 +63,19 @@ def crawl_list():
     print("total reported", total, "collected", len(projects))
 
 
+def save(path, text, tries=5):
+    """Write a progress file, retrying while another program (antivirus, indexer) briefly holds it open on Windows."""
+    for attempt in range(tries):
+        try:
+            path.write_text(text)
+            return
+        except OSError as e:
+            if attempt == tries - 1:
+                raise
+            print("  save retry", attempt + 1, path.name, e, flush=True)
+            time.sleep(1)
+
+
 def crawl_projects():
     index = json.loads((OUT / "mb_index.json").read_text())
     from concurrent.futures import ThreadPoolExecutor
@@ -82,7 +95,7 @@ def crawl_projects():
             out.append(merged)
             if i % 100 == 0 or i == len(index):
                 print(f"project {i}/{len(index)}", flush=True)
-                (OUT / "mb_projects.json").write_text(json.dumps(out, indent=0))
+                save(OUT / "mb_projects.json", json.dumps(out, indent=0))
 
 
 if __name__ == "__main__":

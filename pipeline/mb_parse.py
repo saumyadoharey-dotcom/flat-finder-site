@@ -164,6 +164,39 @@ def _listing(r):
             "furnished": r.get("furnishedD"), "floor": r.get("floorNo"), "posted": (r.get("postDateT") or "")[:10]}
 
 
+def _price_text(t):
+    """'28,000' -> 28000, '85.0 Lac' -> 8500000, '1.05 Cr' -> 10500000."""
+    m = re.match(r"\s*([\d,.]+)\s*(lac|lakh|cr|crore)?", str(t or ""), re.I)
+    if not m:
+        return None
+    try:
+        v = float(m.group(1).replace(",", ""))
+    except ValueError:
+        return None
+    unit = (m.group(2) or "").lower()
+    return v * (1e7 if unit.startswith("cr") else 1e5 if unit.startswith("la") else 1)
+
+
+def _posted_on(t):
+    """"Jun 15, '2023" -> '2023-06-15'."""
+    m = re.match(r"([A-Za-z]{3})\w*\s+(\d{1,2}),\s*'?(\d{2,4})", str(t or ""))
+    if not m:
+        return None
+    months = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+    mon = m.group(1).lower()
+    if mon not in months:
+        return None
+    y = int(m.group(3))
+    return f"{y + 2000 if y < 100 else y:04d}-{months.index(mon) + 1:02d}-{int(m.group(2)):02d}"
+
+
+def _inactive(r):
+    """A listing Magicbricks still shows on the project page, tagged Inactive (expired)."""
+    bhk = r.get("bedroomD")
+    return {"bhk": int(bhk) if str(bhk or "").isdigit() else None, "price": _price_text(r.get("price")),
+            "sqft": _num(r.get("coveredArea")), "posted": _posted_on(r.get("postedOn"))}
+
+
 RATING_KEYS = {"waterRt": "water", "electricityRt": "power", "backupRt": "power backup", "securityRt": "security",
                "maintenanceRt": "maintenance", "constQualityRt": "construction", "parkingRt": "parking", "sportsRt": "sports",
                "gardenRt": "green areas", "shopsRt": "shops nearby", "staffRt": "staff", "sewageRt": "sewage"}
@@ -208,6 +241,9 @@ def parse_extras(html):
         "rent_count": int(mob["rentCountProperty"]) if str(mob.get("rentCountProperty") or "").isdigit() else None,
         "sale_listings": [_listing(r) for r in groups.get("groupedResult") or [] if r.get("price")],
         "rent_listings": [_listing(r) for r in groups.get("groupedRentResult") or [] if r.get("price")],
+        # expired listings the page still shows with an "Inactive" tag: never prices, only "last seen" context
+        "sale_inactive": [_inactive(r) for r in groups.get("groupedResultExpired") or [] if r.get("price")],
+        "rent_inactive": [_inactive(r) for r in groups.get("groupedRendResultExpired") or [] if r.get("price")],
         "psf_now": float(m.group(1).replace(",", "")) if m else None,
         "trend": trend,
         "locality_rating": _num(loc.get("ratingAvgCount")),

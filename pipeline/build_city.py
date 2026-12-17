@@ -55,6 +55,18 @@ def write_parts(base, ext, docs):
     return len(docs)
 
 
+def inactive_summary(p):
+    """Expired listings Magicbricks still shows tagged Inactive: how many, price range and when last posted."""
+    out = {}
+    for mode in ("sale", "rent"):
+        ls = [l for l in p.get(f"{mode}_inactive") or [] if l.get("price")]
+        if ls:
+            prices = [l["price"] for l in ls]
+            out[mode] = {"n": len(ls), "min": min(prices), "max": max(prices),
+                         "last_posted": max((l["posted"] for l in ls if l.get("posted")), default=None)}
+    return out
+
+
 def tokens(name):
     return {t for t in re.findall(r"[a-z0-9]+", (name or "").lower()) if t not in GENERIC and len(t) > 2}
 
@@ -287,6 +299,12 @@ def main(city="gurgaon"):
              "trend": p.get("trend") or [], "description": p.get("description"),
              "gmaps": "https://www.google.com/maps/search/?api=1&query=" + urllib.parse.quote(f"{p['name']}, {p.get('locality') or ''}, {cfg['name']}"),
              "prices": pricing.listing_stats(p)}
+        inactive = inactive_summary(p)
+        if inactive:
+            s["inactive"] = inactive
+            for mode, key in (("sale", "sale_count"), ("rent", "rent_count")):
+                if mode in inactive and not p.get(f"{mode}_listings"):
+                    s[key] = 0  # the page only shows expired listings: none are live
         if s["towers"] and s["towers"] > 60:  # portal typo (e.g. 1500 towers): not plausible, drop it
             s["towers"] = None
         p["_s"] = s

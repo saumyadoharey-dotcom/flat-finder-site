@@ -138,3 +138,12 @@ describe('flagged prices', () => {
     expect(priceFor(s, 'rent', [3])).toMatchObject({ value: 90100, estimated: true });
   });
 });
+
+describe('live listings only', () => {
+  const live = soc({ prices: { 2: { rent: { median: 25000, n: 2 } } } });
+  const est = soc({ prices: { 2: { rent_est: { value: 20000, basis: 'yield' } } } });
+  const c = { ...DEFAULT_CRITERIA, mode: 'rent', maxRent: 30000, liveOnly: true };
+  it('keeps a society with a live listing under budget', () => expect(matchSociety(live, c)).toBe('match'));
+  it('drops a society priced only by our estimate', () => expect(matchSociety(est, c)).toBe('no'));
+  it('keeps estimates when the switch is off', () => expect(matchSociety(est, { ...c, liveOnly: false })).toBe('match'));
+});
